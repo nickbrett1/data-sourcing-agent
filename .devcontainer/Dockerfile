@@ -90,3 +90,16 @@ RUN chown -R vscode:vscode /home/vscode/.ssh \
     && chmod 600 /home/vscode/.ssh/authorized_keys
 
 USER vscode
+
+# oh-my-zsh ships with the base image and creates cache/completions at first shell
+# start under the image umask (002 -> 775), which oh-my-zsh's compaudit rejects
+# ("Insecure completion-dependent directories detected"). Pin it to 755 here so
+# oh-my-zsh reuses a strict directory; the .zshrc guard heals containers already
+# built from an older image.
+RUN set -eu; \
+    for h in /home/vscode /home/node; do \
+        if [ -d "$h/.oh-my-zsh" ]; then \
+            mkdir -p "$h/.oh-my-zsh/cache/completions"; \
+            chmod 755 "$h/.oh-my-zsh/cache" "$h/.oh-my-zsh/cache/completions"; \
+        fi; \
+    done
