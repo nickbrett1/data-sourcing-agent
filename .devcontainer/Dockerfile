@@ -37,8 +37,15 @@ ENV USER_HOME_DIR=/home/vscode
 # vscode-user steps from a writable home directory.
 WORKDIR /home/vscode
 
+# oh-my-zsh refuses to load completions from directories writable by group or
+# others ("Insecure completion-dependent directories detected"). These images
+# run with umask 002, so a cache/completions directory created by oh-my-zsh at
+# first shell start is 775 and the warning fires in every new container. The
+# RUN below creates it with a strict mode, so oh-my-zsh reuses that instead.
 RUN if [ -d "$HOME/.oh-my-zsh" ]; then rm -rf "$HOME/.oh-my-zsh"; fi \
     && sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended \
+    && mkdir -p "$HOME/.oh-my-zsh/cache/completions" \
+    && chmod 755 "$HOME/.oh-my-zsh/cache" "$HOME/.oh-my-zsh/cache/completions" \
     && git clone https://github.com/zsh-users/zsh-syntax-highlighting.git $HOME/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting \
     && git clone https://github.com/zsh-users/zsh-autosuggestions $HOME/.oh-my-zsh/custom/plugins/zsh-autosuggestions \
     && git clone --depth=1 https://github.com/romkatv/powerlevel10k.git $HOME/.oh-my-zsh/custom/themes/powerlevel10k \
@@ -90,16 +97,3 @@ RUN chown -R vscode:vscode /home/vscode/.ssh \
     && chmod 600 /home/vscode/.ssh/authorized_keys
 
 USER vscode
-
-# oh-my-zsh ships with the base image and creates cache/completions at first shell
-# start under the image umask (002 -> 775), which oh-my-zsh's compaudit rejects
-# ("Insecure completion-dependent directories detected"). Pin it to 755 here so
-# oh-my-zsh reuses a strict directory; the .zshrc guard heals containers already
-# built from an older image.
-RUN set -eu; \
-    for h in /home/vscode /home/node; do \
-        if [ -d "$h/.oh-my-zsh" ]; then \
-            mkdir -p "$h/.oh-my-zsh/cache/completions"; \
-            chmod 755 "$h/.oh-my-zsh/cache" "$h/.oh-my-zsh/cache/completions"; \
-        fi; \
-    done
